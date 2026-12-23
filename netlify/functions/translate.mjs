@@ -73,22 +73,31 @@ Each object must follow this structure:
 }
 Include 2 to 3 useful variations per language. Respond with ONLY valid JSON.`;
 
-    const geminiRes = await fetch(
-      `${baseUrl}/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
-        apiKey
-      )}`,
-      {
+    const url = `${baseUrl}/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
+      apiKey
+    )}`;
+    const payload = JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: {
+        responseMimeType: "application/json",
+        temperature: 0.2,
+      },
+    });
+
+    let geminiRes;
+    const retryable = [429, 500, 502, 503, 504];
+    for (let attempt = 0; attempt < 3; attempt++) {
+      geminiRes = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: "application/json",
-            temperature: 0.2,
-          },
-        }),
+        body: payload,
+      });
+
+      if (geminiRes.ok || !retryable.includes(geminiRes.status) || attempt === 2) {
+        break;
       }
-    );
+      await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+    }
 
     if (!geminiRes.ok) {
       const errText = await geminiRes.text();
