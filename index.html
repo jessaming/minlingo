@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>minlingo</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Google Fonts: Newsreader (italic 400/500), Courier Prime (400/700), Inter (400/500/600) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@1,6..72,400;1,6..72,500&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['Newsreader', 'Georgia', 'serif'],
+            mono: ['Courier Prime', 'ui-monospace', 'monospace'],
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          colors: {
+            ink: '#1A1A1A',
+            stoneText: '#6B6B6B',
+            hairline: '#E5E5E5',
+            paperMuted: '#F7F7F7',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #FFFFFF;
+      color: #1A1A1A;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    /* Smooth accordion expansion for usage & variations */
+    .accordion-content {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.28s ease-out;
+    }
+    .accordion-content.is-open {
+      grid-template-rows: 1fr;
+    }
+    .accordion-inner {
+      overflow: hidden;
+    }
+    /* Blinking typewriter cursor for loading state */
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+    .cursor-blink {
+      animation: blink 1s step-end infinite;
+    }
+    /* Active speaking animation for speaker buttons */
+    @keyframes speakPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .speaking-active {
+      animation: speakPulse 0.9s ease-in-out infinite;
+      background-color: #1A1A1A !important;
+      color: #FFFFFF !important;
+      border-color: #1A1A1A !important;
+    }
+    /* Loading spinner animation */
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .audio-loading {
+      animation: spin 0.7s linear infinite;
+    }
+    /* Minimal scrollbar for modal lists */
+    .minimal-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .minimal-scroll::-webkit-scrollbar-thumb {
+      background-color: #E5E5E5;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="bg-white text-ink font-sans min-h-screen flex flex-col">
+
+  <!-- Centered single-column sheet of paper with pb-28 to clear the floating Netlify badge -->
+  <div class="w-full max-w-2xl mx-auto px-5 sm:px-8 pb-28 flex-1 flex flex-col">
+
+    <!-- Header -->
+    <header class="pt-8 pb-5 border-b border-hairline flex items-baseline justify-between gap-4">
+      <button
+        id="logoHomeBtn"
+        type="button"
+        aria-label="minlingo home"
+        class="font-serif italic text-[1.65rem] sm:text-[1.85rem] font-normal tracking-tight text-ink leading-none lowercase bg-transparent border-0 p-0 cursor-pointer hover:opacity-75 transition-opacity text-left"
+      >
+        minlingo
+      </button>
+
+      <button
+        id="openSettingsBtn"
+        type="button"
+        class="font-mono font-normal text-xs text-stoneText hover:text-ink border-b border-transparent hover:border-ink pb-0.5 transition-colors cursor-pointer lowercase"
+      >
+        settings
+      </button>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 py-6 sm:py-8">
+
+      <!-- Minimalist Input Area -->
+      <section class="pb-6 border-b border-hairline">
+        <div class="flex items-center justify-between mb-2">
+          <span class="font-mono text-[11px] text-stoneText lowercase">
+            from: <span id="sourceLangLabel" class="text-ink">english</span>
+          </span>
+          <button
+            id="clearBtn"
+            type="button"
+            class="font-mono text-[11px] text-stoneText hover:text-ink transition-colors hidden lowercase cursor-pointer"
+          >
+            clear
+          </button>
+        </div>
+
+        <div class="flex items-stretch border border-hairline focus-within:border-ink transition-colors bg-white">
+          <textarea
+            id="inputText"
+            rows="2"
+            placeholder="type a word, phrase, or sentence..."
+            class="flex-1 resize-none bg-transparent px-4 py-3.5 font-mono text-base text-ink placeholder:text-stoneText/60 focus:outline-none rounded-none"
+          ></textarea>
+          <button
+            id="translateBtn"
+            type="button"
+            aria-label="translate"
+            class="w-12 sm:w-14 shrink-0 flex items-center justify-center border-l border-hairline bg-ink text-white hover:bg-neutral-800 active:bg-black disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer rounded-none"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6l6 6-6 6"></path>
+            </svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- Minimal Error / Notice Banner -->
+      <div id="statusBanner" class="hidden mt-4 py-2.5 px-3.5 border border-ink/20 bg-paperMuted font-mono text-xs text-ink flex items-start justify-between gap-3">
+        <span id="statusMessage" class="lowercase leading-relaxed"></span>
+        <button id="closeStatusBtn" type="button" class="text-stoneText hover:text-ink lowercase cursor-pointer shrink-0">
+          close
+        </button>
+      </div>
+
+      <!-- Results Header (shown only when results or loading exist) -->
+      <div id="resultsHeader" class="hidden pt-6 pb-3 flex items-baseline justify-between gap-2">
+        <h2 class="font-mono text-[11px] text-stoneText lowercase">
+          translations (<span id="enabledCount">5</span>)
+        </h2>
+      </div>
+
+      <!-- Translation Results List (clean and empty on initial load) -->
+      <section id="resultsList" class="divide-y divide-hairline"></section>
+
+    </main>
+
+    <!-- Minimal Footer -->
+    <footer class="py-6 border-t border-hairline"></footer>
+  </div>
+
+  <!-- Settings Modal / Drawer (NO API key field) -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden" aria-modal="true" role="dialog">
+    <!-- Backdrop -->
+    <div id="settingsBackdrop" class="fixed inset-0 bg-ink/20 backdrop-blur-[1px] transition-opacity"></div>
+
+    <!-- Modal Panel -->
+    <div class="fixed inset-x-0 bottom-0 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 w-full sm:max-w-md bg-white border border-hairline flex flex-col max-h-[88vh]">
+      <!-- Modal Header -->
+      <div class="flex items-baseline justify-between px-5 py-4 border-b border-hairline">
+        <h3 class="font-mono font-normal text-lg text-ink lowercase leading-none">settings</h3>
+        <button
+          id="closeSettingsBtn"
+          type="button"
+          class="font-mono font-normal text-xs text-stoneText hover:text-ink lowercase cursor-pointer"
+        >
+          done
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="px-5 py-5 overflow-y-auto minimal-scroll space-y-6 flex-1">
+        <!-- Default Input Language -->
+        <div>
+          <label for="defaultSourceSelect" class="block font-mono text-xs text-ink mb-2 lowercase">
+            default language
+          </label>
+          <select
+            id="defaultSourceSelect"
+            class="w-full border border-hairline focus:border-ink bg-white px-3.5 py-2.5 font-sans text-sm text-ink focus:outline-none lowercase rounded-none"
+          >
+            <!-- Populated dynamically -->
+          </select>
+        </div>
+
+        <!-- Target Languages & Dialects Checklist with Live Search -->
+        <div>
+          <div class="flex items-baseline justify-between mb-2">
+            <label for="langSearchInput" class="font-mono text-xs text-ink lowercase">
+              target languages
+            </label>
+            <span class="font-mono text-[11px] text-stoneText lowercase">
+              <span id="selectedDraftCount">5</span> selected
+            </span>
+          </div>
+
+          <input
+            id="langSearchInput"
+            type="text"
+            placeholder="filter languages or dialects..."
+            class="w-full border border-hairline focus:border-ink bg-paperMuted/60 focus:bg-white px-3 py-2 font-mono text-xs text-ink placeholder:text-stoneText/70 focus:outline-none mb-3 lowercase rounded-none"
+          />
+
+          <div id="targetLanguagesContainer" class="divide-y divide-hairline border-t border-b border-hairline max-h-64 overflow-y-auto minimal-scroll">
+            <!-- Checkboxes populated dynamically -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-5 py-4 border-t border-hairline bg-paperMuted/40 flex items-center justify-between gap-3">
+        <button
+          id="resetSettingsBtn"
+          type="button"
+          class="font-mono font-normal text-xs text-stoneText hover:text-ink transition-colors lowercase cursor-pointer"
+        >
+          reset defaults
+        </button>
+        <button
+          id="saveSettingsBtn"
+          type="button"
+          class="font-mono font-normal text-xs bg-ink text-white hover:bg-neutral-800 px-5 py-2.5 transition-colors lowercase cursor-pointer rounded-none"
+        >
+          done
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Minimal Toast Notification -->
+  <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div id="toastText" class="bg-ink text-white font-mono text-xs px-4 py-2 lowercase"></div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =======================================================================
+      // 1. CONSTANTS & LANGUAGES CATALOG (27 OPTIONS)
+      // =======================================================================
+      const STORAGE_KEY = 'minlingo_settings_v4';
+      const TRANSLATE_ENDPOINT = '/.netlify/functions/translate';
+
+      const ALL_LANGUAGES = [
+        { id: 'english', label: 'english', native: 'english', code: 'en-US', defaultEnabled: false },
+        { id: 'korean', label: 'korean', native: '한국어', code: 'ko-KR', defaultEnabled: true },
+        { id: 'japanese', label: 'japanese / nihongo', native: '日本語', code: 'ja-JP', defaultEnabled: true },
+        { id: 'spanish', label: 'spanish', native: 'español', code: 'es-ES', defaultEnabled: true },
+        { id: 'filipino', label: 'filipino', native: 'tagalog', code: 'fil-PH', defaultEnabled: true },
+        { id: 'bisaya', label: 'bisaya', native: 'cebuano', code: 'ceb-PH', defaultEnabled: true },
+        { id: 'ilocano', label: 'ilocano', native: 'ilokano', code: 'ilo-PH', defaultEnabled: false },
+        { id: 'hiligaynon', label: 'hiligaynon', native: 'ilonggo', code: 'hil-PH', defaultEnabled: false },
+        { id: 'mandarin', label: 'mandarin chinese', native: '中文', code: 'zh-CN', defaultEnabled: false },
+        { id: 'cantonese', label: 'cantonese', native: '廣東話', code: 'zh-HK', defaultEnabled: false },
+        { id: 'hokkien', label: 'taiwanese hokkien', native: '台語', code: 'zh-TW', defaultEnabled: false },
+        { id: 'french', label: 'french', native: 'français', code: 'fr-FR', defaultEnabled: false },
+        { id: 'german', label: 'german', native: 'deutsch', code: 'de-DE', defaultEnabled: false },
+        { id: 'italian', label: 'italian', native: 'italiano', code: 'it-IT', defaultEnabled: false },
+        { id: 'portuguese', label: 'portuguese', native: 'português', code: 'pt-BR', defaultEnabled: false },
+        { id: 'russian', label: 'russian', native: 'русский', code: 'ru-RU', defaultEnabled: false },
+        { id: 'arabic', label: 'arabic', native: 'العربية', code: 'ar-SA', defaultEnabled: false },
+        { id: 'hindi', label: 'hindi', native: 'हिन्दी', code: 'hi-IN', defaultEnabled: false },
+        { id: 'thai', label: 'thai', native: 'ไทย', code: 'th-TH', defaultEnabled: false },
+        { id: 'vietnamese', label: 'vietnamese', native: 'tiếng việt', code: 'vi-VN', defaultEnabled: false },
+        { id: 'indonesian', label: 'indonesian', native: 'bahasa indonesia', code: 'id-ID', defaultEnabled: false },
+        { id: 'malay', label: 'malay', native: 'bahasa melayu', code: 'ms-MY', defaultEnabled: false },
+        { id: 'dutch', label: 'dutch', native: 'nederlands', code: 'nl-NL', defaultEnabled: false },
+        { id: 'swedish', label: 'swedish', native: 'svenska', code: 'sv-SE', defaultEnabled: false },
+        { id: 'turkish', label: 'turkish', native: 'türkçe', code: 'tr-TR', defaultEnabled: false },
+        { id: 'polish', label: 'polish', native: 'polski', code: 'pl-PL', defaultEnabled: false },
+        { id: 'greek', label: 'greek', native: 'ελληνικά', code: 'el-GR', defaultEnabled: false }
+      ];
+
+      const DEFAULT_SETTINGS = {
+        sourceLang: 'english',
+        enabledTargets: ALL_LANGUAGES.filter(function (l) { return l.defaultEnabled; }).map(function (l) { return l.id; })
+      };
+
+      // =======================================================================
+      // 2. DOM REFERENCES
+      // =======================================================================
+      const logoHomeBtn = document.getElementById('logoHomeBtn');
+      const sourceLangLabel = document.getElementById('sourceLangLabel');
+      const clearBtn = document.getElementById('clearBtn');
+      const inputText = document.getElementById('inputText');
+      const translateBtn = document.getElementById('translateBtn');
+      const statusBanner = document.getElementById('statusBanner');
+      const statusMessage = document.getElementById('statusMessage');
+      const closeStatusBtn = document.getElementById('closeStatusBtn');
+      const resultsHeader = document.getElementById('resultsHeader');
+      const enabledCount = document.getElementById('enabledCount');
+      const resultsList = document.getElementById('resultsList');
+
+      const openSettingsBtn = document.getElementById('openSettingsBtn');
+      const settingsModal = document.getElementById('settingsModal');
+      const settingsBackdrop = document.getElementById('settingsBackdrop');
+      const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+      const defaultSourceSelect = document.getElementById('defaultSourceSelect');
+      const langSearchInput = document.getElementById('langSearchInput');
+      const targetLanguagesContainer = document.getElementById('targetLanguagesContainer');
+      const selectedDraftCount = document.getElementById('selectedDraftCount');
+      const resetSettingsBtn = document.getElementById('resetSettingsBtn');
+      const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+
+      const toast = document.getElementById('toast');
+      const toastText = document.getElementById('toastText');
+
+      // =======================================================================
+      // 3. STATE
+      // =======================================================================
+      let settings = loadSettings();
+      let draftTargets = new Set(settings.enabledTargets);
+      let isTranslating = false;
+      let toastTimer = null;
+
+      let activeSpeechBtn = null;
+      let currentAudio = null;
+
+      // =======================================================================
+      // 4. STORAGE & UI HELPERS
+      // =======================================================================
+      function loadSettings() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            return {
+              sourceLang: DEFAULT_SETTINGS.sourceLang,
+              enabledTargets: DEFAULT_SETTINGS.enabledTargets.slice()
+            };
+          }
+          const parsed = JSON.parse(raw);
+          const validIds = new Set(ALL_LANGUAGES.map(function (l) { return l.id; }));
+          const targets = Array.isArray(parsed.enabledTargets)
+            ? parsed.enabledTargets.filter(function (id) { return validIds.has(id); })
+            : DEFAULT_SETTINGS.enabledTargets.slice();
+          return {
+            sourceLang: typeof parsed.sourceLang === 'string' && parsed.sourceLang ? parsed.sourceLang : DEFAULT_SETTINGS.sourceLang,
+            enabledTargets: targets.length > 0 ? targets : DEFAULT_SETTINGS.enabledTargets.slice()
+          };
+        } catch (err) {
+          return {
+            sourceLang: DEFAULT_SETTINGS.sourceLang,
+            enabledTargets: DEFAULT_SETTINGS.enabledTargets.slice()
+          };
+        }
+      }
+
+      function saveSettingsToStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+        } catch (err) {
+          // Ignore storage quota or private mode errors
+        }
+      }
+
+      function syncHeaderLabels() {
+        sourceLangLabel.textContent = settings.sourceLang.toLowerCase();
+        enabledCount.textContent = String(settings.enabledTargets.length);
+      }
+
+      function showToast(msg) {
+        toastText.textContent = String(msg || '').toLowerCase();
+        toast.classList.remove('opacity-0');
+        toast.classList.add('opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          toast.classList.remove('opacity-100');
+          toast.classList.add('opacity-0');
+        }, 2200);
+      }
+
+      function showBanner(msg) {
+        statusMessage.textContent = String(msg || '').toLowerCase();
+        statusBanner.classList.remove('hidden');
+      }
+
+      function hideBanner() {
+        statusBanner.classList.add('hidden');
+      }
+
+      function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str == null ? '' : String(str);
+        return div.innerHTML;
+      }
+
+      function createArrowIcon() {
+        return '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24" aria-hidden="true">' +
+          '<path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6l6 6-6 6"></path>' +
+          '</svg>';
+      }
+
+      function createSpeakerIcon(sizeClass) {
+        return '<svg class="' + sizeClass + '" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24" aria-hidden="true">' +
+          '<path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"></path>' +
+          '<path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07"></path>' +
+          '</svg>';
+      }
+
+      function createSpinnerIcon(sizeClass) {
+        return '<svg class="' + sizeClass + ' audio-loading" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">' +
+          '<circle cx="12" cy="12" r="9" stroke-opacity="0.25"></circle>' +
+          '<path d="M21 12a9 9 0 00-9-9" stroke-linecap="round"></path>' +
+          '</svg>';
+      }
+
+      function resetToHomepage() {
+        stopCurrentSpeech();
+        closeSettings();
+        hideBanner();
+        inputText.value = '';
+        clearBtn.classList.add('hidden');
+        resultsList.innerHTML = '';
+        resultsList.classList.remove('border-t');
+        resultsHeader.classList.add('hidden');
+        setLoadingState(false);
+        inputText.focus();
+      }
+
+      // =======================================================================
+      // 5. AUDIO PLAYBACK (ONLINE GOOGLE TRANSLATE TTS -> SILENT WEB SPEECH)
+      // =======================================================================
+      function resetSpeakerButton(btn) {
+        if (!btn) return;
+        btn.classList.remove('speaking-active');
+        const iconSize = btn.classList.contains('sample-speak-btn') ? 'w-3.5 h-3.5' : 'w-4 h-4';
+        btn.innerHTML = createSpeakerIcon(iconSize);
+        btn.disabled = false;
+      }
+
+      function stopCurrentSpeech() {
+        if (currentAudio) {
+          try {
+            currentAudio.pause();
+            currentAudio.src = '';
+          } catch (err) {
+            // Ignore cleanup errors
+          }
+          currentAudio = null;
+        }
+        if ('speechSynthesis' in window) {
+          try {
+            window.speechSynthesis.cancel();
+          } catch (err) {
+            // Ignore cancel errors
+          }
+        }
+        if (activeSpeechBtn) {
+          resetSpeakerButton(activeSpeechBtn);
+          activeSpeechBtn = null;
+        }
+      }
+
+      function speakText(text, bcp47, btnEl) {
+        if (!text) return;
+
+        if (activeSpeechBtn === btnEl) {
+          stopCurrentSpeech();
+          return;
+        }
+
+        stopCurrentSpeech();
+
+        activeSpeechBtn = btnEl;
+        btnEl.classList.add('speaking-active');
+
+        const prefix = (bcp47 || 'en-US').split('-')[0].toLowerCase();
+        const mappedTl = (prefix === 'ceb' || prefix === 'ilo' || prefix === 'hil' || prefix === 'fil') ? 'tl' : prefix;
+        const gttsUrl = 'https://translate.googleapis.com/translate_tts?ie=UTF-8&client=tw-ob&tl=' +
+          encodeURIComponent(mappedTl) + '&q=' + encodeURIComponent(text);
+
+        const audio = new Audio();
+        audio.referrerPolicy = 'no-referrer';
+        audio.src = gttsUrl;
+        currentAudio = audio;
+
+        let fellBack = false;
+        const runSilentWebSpeech = function () {
+          if (fellBack) return;
+          fellBack = true;
+          if (activeSpeechBtn !== btnEl) return;
+
+          if ('speechSynthesis' in window) {
+            try {
+              const utterance = new SpeechSynthesisUtterance(text);
+              utterance.lang = bcp47 || 'en-US';
+              utterance.rate = 0.88;
+              utterance.onend = function () {
+                if (activeSpeechBtn === btnEl) stopCurrentSpeech();
+              };
+              utterance.onerror = function () {
+                if (activeSpeechBtn === btnEl) stopCurrentSpeech();
+              };
+              window.speechSynthesis.speak(utterance);
+            } catch (err) {
+              stopCurrentSpeech();
+            }
+          } else {
+            stopCurrentSpeech();
+          }
+        };
+
+        audio.onended = function () {
+          if (activeSpeechBtn === btnEl) stopCurrentSpeech();
+        };
+        audio.onerror = runSilentWebSpeech;
+
+        audio.play().catch(runSilentWebSpeech);
+      }
+
+      // =======================================================================
+      // 6. SETTINGS MODAL (SEARCHABLE 27 LANGUAGES & DIALECTS, NO API KEY)
+      // =======================================================================
+      function populateSourceSelect() {
+        defaultSourceSelect.innerHTML = '<option value="auto-detect">auto-detect</option>';
+        ALL_LANGUAGES.forEach(function (lang) {
+          const opt = document.createElement('option');
+          opt.value = lang.label;
+          opt.textContent = lang.label + ' (' + lang.native + ')';
+          defaultSourceSelect.appendChild(opt);
+        });
+      }
+
+      function renderTargetCheckboxes(filterQuery) {
+        const q = (filterQuery || '').trim().toLowerCase();
+        targetLanguagesContainer.innerHTML = '';
+
+        const filtered = ALL_LANGUAGES.filter(function (lang) {
+          return lang.label.toLowerCase().includes(q) ||
+            lang.native.toLowerCase().includes(q) ||
+            lang.code.toLowerCase().includes(q);
+        });
+
+        if (filtered.length === 0) {
+          targetLanguagesContainer.innerHTML = '<div class="py-6 text-center font-mono text-xs text-stoneText lowercase">no matching languages found.</div>';
+          return;
+        }
+
+        filtered.forEach(function (lang) {
+          const isChecked = draftTargets.has(lang.id);
+          const label = document.createElement('label');
+          label.className = 'flex items-center justify-between py-3 px-1 hover:bg-paperMuted/60 cursor-pointer transition-colors select-none';
+          label.innerHTML =
+            '<div class="flex items-center gap-3 min-w-0">' +
+              '<input type="checkbox" value="' + escapeHtml(lang.id) + '" ' + (isChecked ? 'checked ' : '') +
+              'class="w-4 h-4 accent-ink border-hairline cursor-pointer shrink-0" />' +
+              '<div class="truncate">' +
+                '<span class="font-sans text-sm text-ink lowercase">' + escapeHtml(lang.label) + '</span>' +
+                '<span class="font-mono text-[11px] text-stoneText ml-2">' + escapeHtml(lang.native) + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<span class="font-mono text-[10px] text-stoneText lowercase shrink-0 ml-2">' + escapeHtml(lang.code.split('-')[0]) + '</span>';
+
+          const checkbox = label.querySelector('input');
+          checkbox.addEventListener('change', function () {
+            if (checkbox.checked) {
+              draftTargets.add(lang.id);
+            } else {
+              draftTargets.delete(lang.id);
+            }
+            selectedDraftCount.textContent = String(draftTargets.size);
+          });
+
+          targetLanguagesContainer.appendChild(label);
+        });
+
+        selectedDraftCount.textContent = String(draftTargets.size);
+      }
+
+      function openSettings() {
+        populateSourceSelect();
+        defaultSourceSelect.value = settings.sourceLang;
+        draftTargets = new Set(settings.enabledTargets);
+        langSearchInput.value = '';
+        renderTargetCheckboxes('');
+        settingsModal.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+      }
+
+      function closeSettings() {
+        settingsModal.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+      }
+
+      function saveAndCloseSettings() {
+        if (draftTargets.size === 0) {
+          showToast('select at least one target language');
+          return;
+        }
+        settings.sourceLang = defaultSourceSelect.value;
+        settings.enabledTargets = Array.from(draftTargets);
+        saveSettingsToStorage();
+        syncHeaderLabels();
+        closeSettings();
+        showToast('settings saved');
+
+        if (inputText.value.trim().length > 0) {
+          handleTranslate();
+        }
+      }
+
+      // =======================================================================
+      // 7. NETLIFY FUNCTION TRANSLATION CALL
+      // =======================================================================
+      async function fetchTranslations(text, sourceLang, targetLangObjects) {
+        const targetLangs = targetLangObjects.map(function (l) {
+          return { id: l.id, label: l.label, code: l.code };
+        });
+
+        const response = await fetch(TRANSLATE_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: text,
+            sourceLang: sourceLang,
+            targetLangs: targetLangs
+          })
+        });
+
+        let payload = null;
+        try {
+          payload = await response.json();
+        } catch (err) {
+          payload = null;
+        }
+
+        if (!response.ok) {
+          const msg = (payload && payload.error) ? payload.error : ('translation failed (' + response.status + ')');
+          throw new Error(msg);
+        }
+
+        return (payload && Array.isArray(payload.results)) ? payload.results : [];
+      }
+
+      // =======================================================================
+      // 8. RENDERING TRANSLATIONS & EXPANDABLE DETAILS
+      // =======================================================================
+      function setLoadingState(loading) {
+        isTranslating = loading;
+        translateBtn.disabled = loading;
+        if (loading) {
+          translateBtn.innerHTML = createSpinnerIcon('w-4 h-4');
+          resultsHeader.classList.remove('hidden');
+          resultsList.classList.add('border-t');
+          resultsList.innerHTML =
+            '<div class="py-12 text-center">' +
+              '<p class="font-mono text-xs text-stoneText lowercase">translating<span class="cursor-blink">_</span></p>' +
+            '</div>';
+        } else {
+          translateBtn.innerHTML = createArrowIcon();
+        }
+      }
+
+      function renderResults(results) {
+        resultsList.innerHTML = '';
+
+        if (!Array.isArray(results) || results.length === 0) {
+          resultsHeader.classList.add('hidden');
+          resultsList.classList.remove('border-t');
+          showBanner('no translations returned. please try again.');
+          return;
+        }
+
+        resultsHeader.classList.remove('hidden');
+        resultsList.classList.add('border-t');
+
+        results.forEach(function (item) {
+          const nativeText = item.native || '';
+          const speechCode = item.code || 'en-US';
+          const hasRomanized = item.romanized && item.romanized.trim() !== '' &&
+            item.romanized.trim().toLowerCase() !== nativeText.trim().toLowerCase();
+
+          const variations = Array.isArray(item.variations) ? item.variations : [];
+
+          const variationsHtml = variations.map(function (v, idx) {
+            const vText = v.text || '';
+            const vHasRom = v.romanized && v.romanized.trim() !== '' &&
+              v.romanized.trim().toLowerCase() !== vText.trim().toLowerCase();
+            return (
+              '<div class="py-3 space-y-2 ' + (idx > 0 ? 'border-t border-hairline/70' : '') + '">' +
+                '<div class="flex items-start justify-between gap-3">' +
+                  '<div class="min-w-0 flex-1">' +
+                    '<span class="font-mono text-[10px] text-stoneText tracking-wider lowercase block mb-0.5">' + escapeHtml(v.label) + '</span>' +
+                    '<p class="font-sans text-sm font-medium text-ink break-words">' + escapeHtml(vText) + '</p>' +
+                    (vHasRom ? '<p class="font-sans text-xs text-stoneText mt-0.5">' + escapeHtml(v.romanized) + '</p>' : '') +
+                    (v.meaning ? '<p class="font-sans text-xs text-ink/80 mt-1 lowercase">' + escapeHtml(v.meaning) + '</p>' : '') +
+                  '</div>' +
+                  '<button type="button" data-speak-text="' + escapeHtml(vText) + '" data-speak-lang="' + escapeHtml(speechCode) + '" ' +
+                  'aria-label="listen to variation" ' +
+                  'class="sample-speak-btn w-8 h-8 border border-hairline hover:border-ink text-ink flex items-center justify-center shrink-0 transition-colors cursor-pointer">' +
+                    createSpeakerIcon('w-3.5 h-3.5') +
+                  '</button>' +
+                '</div>' +
+                (v.sample
+                  ? '<div class="flex items-start justify-between gap-3 pt-1.5 pl-3 border-l border-hairline">' +
+                      '<div class="min-w-0 flex-1">' +
+                        '<p class="font-sans text-xs sm:text-[13px] text-ink break-words leading-relaxed">' + escapeHtml(v.sample) + '</p>' +
+                        (v.sample_en ? '<p class="font-sans text-xs text-stoneText italic mt-0.5 lowercase">' + escapeHtml(v.sample_en) + '</p>' : '') +
+                      '</div>' +
+                      '<button type="button" data-speak-text="' + escapeHtml(v.sample) + '" data-speak-lang="' + escapeHtml(speechCode) + '" ' +
+                      'aria-label="listen to sample sentence" ' +
+                      'class="sample-speak-btn w-7 h-7 border border-hairline hover:border-ink text-ink flex items-center justify-center shrink-0 transition-colors cursor-pointer">' +
+                        createSpeakerIcon('w-3 h-3') +
+                      '</button>' +
+                    '</div>'
+                  : '') +
+              '</div>'
+            );
+          }).join('');
+
+          const row = document.createElement('article');
+          row.className = 'group';
+          row.innerHTML =
+            '<div class="row-toggle py-5 flex items-start justify-between gap-4 cursor-pointer hover:bg-paperMuted/40 transition-colors -mx-2 px-2">' +
+              '<div class="min-w-0 flex-1">' +
+                '<div class="flex items-center gap-2 mb-1">' +
+                  '<span class="font-mono text-[11px] text-stoneText lowercase">' + escapeHtml(item.language) + '</span>' +
+                  '<span class="font-mono text-[10px] text-stoneText/60 toggle-hint lowercase">+ usage &amp; variations</span>' +
+                '</div>' +
+                '<p class="font-sans text-2xl sm:text-[26px] font-medium text-ink leading-snug break-words tracking-tight">' + escapeHtml(nativeText) + '</p>' +
+                (hasRomanized ? '<p class="font-sans text-sm text-ink/80 mt-1">' + escapeHtml(item.romanized) + '</p>' : '') +
+                (item.pronunciation ? '<p class="font-mono text-xs text-stoneText mt-1">' + escapeHtml(item.pronunciation) + '</p>' : '') +
+              '</div>' +
+              '<button type="button" aria-label="listen to ' + escapeHtml(item.language) + '" ' +
+              'class="main-speak-btn w-10 h-10 border border-hairline hover:border-ink text-ink flex items-center justify-center shrink-0 mt-1 transition-colors cursor-pointer">' +
+                createSpeakerIcon('w-4 h-4') +
+              '</button>' +
+            '</div>' +
+            '<div class="accordion-content">' +
+              '<div class="accordion-inner">' +
+                '<div class="pb-5 pt-1 border-l border-ink/20 ml-1 mb-4 space-y-4 bg-paperMuted/40 px-4 py-4">' +
+                  (item.usage_note
+                    ? '<div>' +
+                        '<h4 class="font-mono text-[11px] text-stoneText mb-1 lowercase">usage &amp; nuance</h4>' +
+                        '<p class="font-sans text-xs sm:text-sm text-ink/90 leading-relaxed lowercase">' + escapeHtml(item.usage_note) + '</p>' +
+                      '</div>'
+                    : '') +
+                  (variations.length > 0
+                    ? '<div><h4 class="font-mono text-[11px] text-stoneText mb-1 lowercase">variations &amp; examples</h4><div class="border-t border-hairline/70">' + variationsHtml + '</div></div>'
+                    : '') +
+                '</div>' +
+              '</div>' +
+            '</div>';
+
+          const rowToggle = row.querySelector('.row-toggle');
+          const accordion = row.querySelector('.accordion-content');
+          const toggleHint = row.querySelector('.toggle-hint');
+
+          rowToggle.addEventListener('click', function (e) {
+            if (e.target.closest('.main-speak-btn')) return;
+            const isOpen = accordion.classList.toggle('is-open');
+            toggleHint.textContent = isOpen ? '− hide details' : '+ usage & variations';
+          });
+
+          const mainSpeakBtn = row.querySelector('.main-speak-btn');
+          mainSpeakBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            speakText(nativeText, speechCode, mainSpeakBtn);
+          });
+
+          row.querySelectorAll('.sample-speak-btn').forEach(function (btn) {
+            btn.addEventListener('click', function (e) {
+              e.stopPropagation();
+              speakText(btn.dataset.speakText, btn.dataset.speakLang, btn);
+            });
+          });
+
+          resultsList.appendChild(row);
+        });
+      }
+
+      // =======================================================================
+      // 9. EVENT LISTENERS & INITIALIZATION
+      // =======================================================================
+      async function handleTranslate() {
+        const text = inputText.value.trim();
+        hideBanner();
+        stopCurrentSpeech();
+
+        if (!text) {
+          inputText.focus();
+          return;
+        }
+        if (isTranslating) return;
+
+        const selectedLangObjects = ALL_LANGUAGES.filter(function (l) {
+          return settings.enabledTargets.includes(l.id);
+        });
+        if (selectedLangObjects.length === 0) {
+          showBanner('please select at least one target language in settings.');
+          return;
+        }
+
+        setLoadingState(true);
+
+        try {
+          const results = await fetchTranslations(text, settings.sourceLang, selectedLangObjects);
+          renderResults(results);
+        } catch (err) {
+          showBanner(err && err.message ? err.message : 'translation failed. please check your connection and try again.');
+          resultsHeader.classList.add('hidden');
+          resultsList.classList.remove('border-t');
+          resultsList.innerHTML = '';
+        } finally {
+          setLoadingState(false);
+        }
+      }
+
+      logoHomeBtn.addEventListener('click', resetToHomepage);
+      openSettingsBtn.addEventListener('click', openSettings);
+      closeSettingsBtn.addEventListener('click', saveAndCloseSettings);
+      settingsBackdrop.addEventListener('click', closeSettings);
+      saveSettingsBtn.addEventListener('click', saveAndCloseSettings);
+
+      langSearchInput.addEventListener('input', function (e) {
+        renderTargetCheckboxes(e.target.value);
+      });
+
+      resetSettingsBtn.addEventListener('click', function () {
+        defaultSourceSelect.value = DEFAULT_SETTINGS.sourceLang;
+        draftTargets = new Set(DEFAULT_SETTINGS.enabledTargets);
+        langSearchInput.value = '';
+        renderTargetCheckboxes('');
+      });
+
+      inputText.addEventListener('input', function () {
+        clearBtn.classList.toggle('hidden', inputText.value.length === 0);
+      });
+
+      inputText.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          handleTranslate();
+        }
+      });
+
+      clearBtn.addEventListener('click', function () {
+        inputText.value = '';
+        clearBtn.classList.add('hidden');
+        stopCurrentSpeech();
+        inputText.focus();
+      });
+
+      translateBtn.addEventListener('click', handleTranslate);
+      closeStatusBtn.addEventListener('click', hideBanner);
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !settingsModal.classList.contains('hidden')) {
+          closeSettings();
+        }
+      });
+
+      syncHeaderLabels();
+    })();
+  </script>
+</body>
+</html>
