@@ -74,7 +74,7 @@ Each object must follow this structure:
 Include 2 to 3 useful variations per language. Respond with ONLY valid JSON.`;
 
     const geminiRes = await fetch(
-      `${baseUrl}/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+      `${baseUrl}/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
         apiKey
       )}`,
       {
