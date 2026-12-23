@@ -28,10 +28,7 @@ export default async (req) => {
     }
 
     const apiKey = process.env.GEMINI_API_KEY;
-    const baseUrl = (
-      process.env.GOOGLE_GEMINI_BASE_URL ||
-      "https://generativelanguage.googleapis.com"
-    ).replace(/\/+$/, "");
+    const baseUrl = "https://generativelanguage.googleapis.com";
 
     if (!apiKey) {
       return new Response(
